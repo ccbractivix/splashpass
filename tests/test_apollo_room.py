@@ -21,9 +21,15 @@ class ApolloRoomTests(unittest.TestCase):
         }
         response = self.client.get('/apollo-room')
         self.assertEqual(response.status_code, 200)
+        page = response.get_data(as_text=True)
+        self.assertNotIn('<nav class="navbar', page)
         self.payload['csrf_token'] = re.search(
-            r'name="csrf_token" value="([^"]+)"', response.get_data(as_text=True),
+            r'name="csrf_token" value="([^"]+)"', page,
         ).group(1)
+
+    def test_navigation_remains_on_other_pages(self):
+        response = self.client.get('/')
+        self.assertIn(b'<nav class="navbar', response.data)
 
     @patch('app.send_apollo_inquiry_email', return_value=202)
     def test_dated_inquiry_and_success_redirect(self, send):
@@ -35,7 +41,7 @@ class ApolloRoomTests(unittest.TestCase):
             splashpass.date.fromisoformat(self.payload['event_date']), 'Wedding',
         )
         response = self.client.get(response.location)
-        self.assertIn(b'Your inquiry has been submitted.', response.data)
+        self.assertIn(b'Someone from our events team will contact you soon.', response.data)
 
     @patch('app.send_apollo_inquiry_email', return_value=202)
     def test_unscheduled_inquiry_ignores_stale_date(self, send):
@@ -48,8 +54,10 @@ class ApolloRoomTests(unittest.TestCase):
     def test_invalid_fields_do_not_send(self, send):
         for field, value in (
             ('name', ''), ('name', 'a' * 201),
-            ('email', 'invalid'), ('email', 'alex@example.com\nBcc:spam@example.com'),
-            ('phone', ''), ('phone', 'abc'), ('phone', '1' * 51),
+            ('email', 'invalid'), ('email', 'alex@invalid'),
+            ('email', 'alex@example.com\nBcc:spam@example.com'),
+            ('phone', ''), ('phone', 'abc'), ('phone', '321-555-010'),
+            ('phone', '1321-555-0100'), ('phone', 'abc3215550100'),
             ('event_type', ''), ('event_type', 'Unlisted'),
             ('event_date', ''), ('event_date', '2027-02-30'),
             ('event_date', (splashpass.today_eastern() - timedelta(days=1)).isoformat()),

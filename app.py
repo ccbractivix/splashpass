@@ -915,11 +915,17 @@ def apollo_room():
         if not values['name'] or len(values['name']) > 200:
             errors.append('Please enter your name (up to 200 characters).')
         if (len(values['email']) > 254
-                or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', values['email'])):
+                or not re.fullmatch(
+                    r'[^@\s]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}',
+                    values['email'],
+                )):
             errors.append('Please enter a valid email address.')
-        if (len(values['phone']) > 50
-                or len(re.sub(r'\D', '', values['phone'])) < 7):
-            errors.append('Please enter a valid phone number.')
+        if (len(values['phone']) > 14
+                or not re.fullmatch(
+                    r'(?:\([0-9]{3}\) ?|[0-9]{3}[ .-]?)[0-9]{3}[ .-]?[0-9]{4}',
+                    values['phone'],
+                )):
+            errors.append('Please enter a 10-digit phone number.')
         if values['event_type'] not in APOLLO_EVENT_TYPES:
             errors.append('Please select an event type.')
         event_date = None
@@ -949,7 +955,7 @@ def apollo_room():
             app.logger.exception('Unable to send Apollo Room inquiry')
         else:
             if 200 <= status < 300:
-                flash('Your inquiry has been submitted. The Apollo Room team will be in touch soon.', 'success')
+                flash('Your inquiry has been submitted. Someone from our events team will contact you soon.', 'success')
                 return redirect(url_for('apollo_room'))
             app.logger.error('Apollo Room inquiry email returned status %s', status)
 
