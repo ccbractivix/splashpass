@@ -26,6 +26,7 @@
           <li><a class="dropdown-item" href="https://ccbractivix.github.io/RGP/splashpass/theater.html">Resort Theater</a></li>
           <li><a class="dropdown-item" href="{{ url_for('pool_faq') }}">Pool FAQ</a></li>
           <li><a class="dropdown-item" href="{{ url_for('weather_protocols') }}">Weather Protocols</a></li>
+          <li><a class="dropdown-item" href="{{ url_for('apollo_room') }}">The Apollo Room</a></li>
           <li><a class="dropdown-item" href="{{ url_for('index') }}">Home</a></li>
           <li><hr class="dropdown-divider"></li>
           <li><a class="dropdown-item" href="{{ url_for('member_logout') }}"><i class="bi bi-box-arrow-right"></i> Logout</a></li>
@@ -81,6 +82,9 @@
           </li>
           <li class="nav-item">
             <a class="nav-link" href="{{ url_for('weather_protocols') }}">Weather Protocols</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="{{ url_for('apollo_room') }}">The Apollo Room</a>
           </li>
           {% endif %}
         </ul>

@@ -1,6 +1,7 @@
 import os, io, csv, base64, string, random, re, calendar as cal_module
 from datetime import datetime, timedelta, date
 from functools import wraps
+from urllib.error import URLError
 
 from flask import (
     Flask, render_template, request, redirect, url_for,
@@ -11,6 +12,7 @@ from flask_wtf.csrf import CSRFProtect
 import pytz
 import qrcode
 import sendgrid
+from python_http_client.exceptions import HTTPError
 from sendgrid.helpers.mail import (
     Mail, Email, To, Content, Attachment, FileContent,
     FileName, FileType, Disposition
@@ -37,6 +39,10 @@ DEFAULT_CAPACITY = 128
 EASTERN = pytz.timezone('US/Eastern')
 EST_MEMBERSHIP = 'Employee'
 ACC_MEMBERSHIP = 'ACC'
+APOLLO_EVENT_TYPES = (
+    'Wedding', 'Conference', 'Meeting', 'Birthday Party',
+    'Anniversary', 'Reunion', 'Corporate Event', 'Other',
+)
 
 db = SQLAlchemy(app)
 csrf = CSRFProtect(app)
@@ -256,6 +262,31 @@ Message:
 """
     content = Content("text/plain", body)
     mail = Mail(from_email, to_email, subject, content)
+    response = sg.client.mail.send.post(request_body=mail.get())
+    return response.status_code
+
+def send_apollo_inquiry_email(name, email, phone, event_date, event_type):
+    api_key = os.environ.get('SENDGRID_API_KEY')
+    if not api_key:
+        raise ValueError('SENDGRID_API_KEY is not configured')
+
+    sg = sendgrid.SendGridAPIClient(api_key=api_key)
+    date_text = event_date.isoformat() if event_date else 'No specific date yet'
+    body = f"""New Event Inquiry for The Apollo Room
+
+Name: {name}
+Email: {email}
+Phone: {phone}
+Event Date: {date_text}
+Event Type: {event_type}
+"""
+    mail = Mail(
+        Email(os.environ.get('MAIL_FROM', 'noreply@ccbrsplashpass.com')),
+        To('njones@holidayinnclub.com'),
+        'The Apollo Room - Event Inquiry',
+        Content('text/plain', body),
+    )
+    mail.reply_to = Email(email)
     response = sg.client.mail.send.post(request_body=mail.get())
     return response.status_code
 
@@ -867,6 +898,69 @@ def elvis_report():
         })
     now = now_eastern()
     return render_template('elvis.html', days=days, generated_at=now)
+
+
+@app.route('/apollo-room', methods=['GET', 'POST'])
+def apollo_room():
+    values = {}
+    if request.method == 'POST':
+        values = {
+            field: request.form.get(field, '').strip()
+            for field in ('name', 'email', 'phone', 'event_date', 'event_type')
+        }
+        values['no_specific_date'] = bool(request.form.get('no_specific_date'))
+        errors = []
+        if not values['name'] or len(values['name']) > 200:
+            errors.append('Please enter your name (up to 200 characters).')
+        if (len(values['email']) > 254
+                or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', values['email'])):
+            errors.append('Please enter a valid email address.')
+        if (len(values['phone']) > 50
+                or len(re.sub(r'\D', '', values['phone'])) < 7):
+            errors.append('Please enter a valid phone number.')
+        if values['event_type'] not in APOLLO_EVENT_TYPES:
+            errors.append('Please select an event type.')
+        event_date = None
+        if not values['no_specific_date']:
+            try:
+                event_date = date.fromisoformat(values['event_date'])
+            except ValueError:
+                errors.append('Please select an event date or check that you do not have a specific date yet.')
+            else:
+                if event_date < today_eastern():
+                    errors.append('Please select today or a future event date.')
+
+        if errors:
+            for error in errors:
+                flash(error, 'danger')
+            return render_template(
+                'apollo_room.html', values=values,
+                event_types=APOLLO_EVENT_TYPES, today=today_eastern(),
+            ), 400
+
+        try:
+            status = send_apollo_inquiry_email(
+                values['name'], values['email'], values['phone'],
+                event_date, values['event_type'],
+            )
+        except (HTTPError, URLError, OSError, ValueError):
+            app.logger.exception('Unable to send Apollo Room inquiry')
+        else:
+            if 200 <= status < 300:
+                flash('Your inquiry has been submitted. The Apollo Room team will be in touch soon.', 'success')
+                return redirect(url_for('apollo_room'))
+            app.logger.error('Apollo Room inquiry email returned status %s', status)
+
+        flash('There was a problem sending your inquiry. Please try again later or email njones@holidayinnclub.com directly.', 'danger')
+        return render_template(
+            'apollo_room.html', values=values,
+            event_types=APOLLO_EVENT_TYPES, today=today_eastern(),
+        ), 503
+
+    return render_template(
+        'apollo_room.html', values=values,
+        event_types=APOLLO_EVENT_TYPES, today=today_eastern(),
+    )
 
 
 @app.route('/report', methods=['GET'])

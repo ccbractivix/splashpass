@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}The Apollo Room - Event Inquiries{% endblock %}
+{% block content %}
+<div class="row justify-content-center mb-4">
+  <div class="col-md-8 col-lg-6">
+    <div class="card shadow">
+      <div class="card-header">
+        <h1 class="h3 mb-0">The Apollo Room</h1>
+      </div>
+      <div class="card-body">
+        <h2 class="h5">Event Inquiries</h2>
+        <p class="text-muted">Tell us about your event and our team will be in touch. All fields are required unless you do not have a specific date yet.</p>
+        <form method="POST" action="{{ url_for('apollo_room') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label for="name" class="form-label">Your Name</label>
+            <input type="text" class="form-control" id="name" name="name" autocomplete="name" maxlength="200" value="{{ values.get('name', '') }}" required>
+          </div>
+          <div class="mb-3">
+            <label for="email" class="form-label">Email Address</label>
+            <input type="email" class="form-control" id="email" name="email" autocomplete="email" maxlength="254" value="{{ values.get('email', '') }}" required>
+          </div>
+          <div class="mb-3">
+            <label for="phone" class="form-label">Phone Number</label>
+            <input type="tel" class="form-control" id="phone" name="phone" autocomplete="tel" maxlength="50" value="{{ values.get('phone', '') }}" required>
+          </div>
+          <div class="mb-3">
+            <label for="event_date" class="form-label">Event Date</label>
+            <input type="date" class="form-control" id="event_date" name="event_date" min="{{ today.isoformat() }}" value="{{ values.get('event_date', '') }}" {% if values.get('no_specific_date') %}disabled{% else %}required{% endif %}>
+          </div>
+          <div class="mb-3 form-check">
+            <input type="checkbox" class="form-check-input" id="no_specific_date" name="no_specific_date" value="1" {% if values.get('no_specific_date') %}checked{% endif %}>
+            <label class="form-check-label" for="no_specific_date">I don't have a specific date yet</label>
+          </div>
+          <div class="mb-3">
+            <label for="event_type" class="form-label">Event Type</label>
+            <select class="form-select" id="event_type" name="event_type" required>
+              <option value="">Select an event type</option>
+              {% for event_type in event_types %}
+              <option value="{{ event_type }}" {% if values.get('event_type') == event_type %}selected{% endif %}>{{ event_type }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="d-grid">
+            <button type="submit" class="btn btn-primary btn-lg">Submit Inquiry</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    var checkbox = document.getElementById('no_specific_date');
+    var dateInput = document.getElementById('event_date');
+    function updateDateInput() {
+      dateInput.disabled = checkbox.checked;
+      dateInput.required = !checkbox.checked;
+    }
+    checkbox.addEventListener('change', updateDateInput);
+    updateDateInput();
+  })();
+</script>
+{% endblock %}
